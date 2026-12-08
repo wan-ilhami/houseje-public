@@ -12,7 +12,7 @@ The core is a pure engine with no I/O. It turns land and brief into a design:
 
 - layout generation (zoned plan, three options, rule-based doors)
 - drawing output (walls, openings, structure grid) and DXF export
-- elevations, site boundary from the survey plan
+- elevations, site boundary from the survey plan, placement around existing buildings
 - electrical and plumbing layers
 - cost estimate, budget, sun and wind, approvals checklist, PDF report
 
@@ -20,8 +20,10 @@ Because the engine does no I/O, it is covered by fast unit tests and reused by t
 
 ## Data model
 
-- **users** — account with hashed credentials, email verification, lockout state and an optional single sign-on subject.
-- **projects** — land facts, brief, design (JSON) and a share identifier for the read-only link.
+- **users** and **sessions** — account with hashed credentials, email verification, lockout state; one session row per login so a device can be signed out alone.
+- **projects** — land facts, brief, design (JSON), a version for the save lock, archive flag, and the read-only share link with optional expiry and password.
+- **project versions** — snapshots for history and restore.
+- **share views** and **audit log** — who looked at a shared design, and an activity trail per user.
 - **renders** — one image per project view.
 - **rate limits and one-time email links** — kept in Postgres.
 
@@ -29,7 +31,7 @@ Migrations are plain SQL, applied once each and recorded by a small migration sc
 
 ## Auth and safety
 
-- Shared single sign-on (OIDC with PKCE) when configured, local sign-in otherwise. Session is a signed cookie, httpOnly, 30 days. Back-channel logout invalidates older cookies.
+- Email and password sign-in. Session is a signed cookie, httpOnly, 30 days, backed by a session row; logout ends one device, a reset or log out everywhere ends all.
 - Every project query is scoped to the signed-in user.
 - Cross-site state-changing requests are refused. Security headers and an enforced content security policy are set at the framework level, and the end-to-end journey fails on any policy violation.
 - Rate limits live in Postgres. Login, signup and reset are limited per client; AI routes are limited per user and need a verified email. Five wrong sign-ins lock an account for 15 minutes.
@@ -41,7 +43,7 @@ AI features (geran reading, layout review, site design, photo renders) run throu
 
 ## Local and target infrastructure
 
-- **Local:** Docker Compose runs Postgres and a mail catcher; one command starts everything and migrates.
+- **Local:** a shared local stack runs Postgres and a mail catcher; one command starts everything and migrates.
 - **Target:** serverless hosting, managed Postgres and a real mail provider.
 
 ```mermaid
